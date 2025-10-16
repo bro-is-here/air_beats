@@ -1,0 +1,19 @@
+------------LEFT HAND------------                      ------------RIGHT HAND------------
+Left	Index	Sa					Right	Index	Pa
+Left	Middle	Re					Right	Middle	Dha
+Left	Ring	Ga					Right	Ring	Ni
+Left	Pinky	Ma					Right	Pinky	Sa (High) 
+
+
+c4.wav  → sa.wav
+d4.wav  → re.wav
+e4.wav  → ga.wav
+f4.wav  → ma.wav
+g4.wav  → pa.wav
+a4.wav  → dha.wav
+b4.wav  → ni.wav
+c5.wav  → sa_high.wav
+
+
+
+

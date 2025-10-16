@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Touch The Tune</title>
+
+  <!-- MediaPipe Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+
+  <!-- Fonts -->
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&family=Orbitron:wght@700;900&display=swap');
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      overflow-x: hidden;
+      color: #fff;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      background-size: 400% 400%;
+      animation: gradientFlow 10s ease infinite;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 20px;
+    }
+
+    @keyframes gradientFlow {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* Floating glowing background particles */
+    .particles {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      overflow: hidden;
+    }
+
+    .particle {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      background: rgba(0, 255, 200, 0.5);
+      border-radius: 50%;
+      animation: floatUp 10s linear infinite;
+    }
+
+    @keyframes floatUp {
+      0% { transform: translateY(100vh) scale(0); opacity: 0; }
+      50% { opacity: 1; }
+      100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+      animation: fadeIn 1s ease-in;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .logo {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      box-shadow: 0 0 30px rgba(0, 255, 255, 0.6);
+      animation: pulseGlow 3s infinite;
+      object-fit: cover;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 25px #00ffff; }
+      50% { transform: scale(1.1); box-shadow: 0 0 60px #00ff99; }
+    }
+
+    h1 {
+      margin-top: 12px;
+      font-size: 2.8em;
+      letter-spacing: 2px;
+      font-family: 'Orbitron', sans-serif;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #00ffff, #00ff99, #0078ff);
+      background-size: 200% 200%;
+      animation: shineText 3s ease-in-out infinite;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: 0 0 15px rgba(0, 255, 255, 0.3);
+    }
+
+    @keyframes shineText {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 25px;
+      flex-wrap: wrap;
+      justify-content: center;
+      animation: fadeIn 1.2s ease-in;
+    }
+
+    select, button {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 14px;
+      font-weight: 600;
+      font-size: 1em;
+      backdrop-filter: blur(10px);
+      transition: all 0.3s ease;
+      cursor: pointer;
+      min-width: 150px;
+    }
+
+    select {
+      background: rgba(255, 255, 255, 0.1);
+      color: #00eaff;
+      border: 2px solid rgba(0, 255, 255, 0.4);
+    }
+
+    select:hover {
+      border-color: #00ff88;
+      background: rgba(0, 255, 255, 0.2);
+    }
+
+    select option {
+      background: #1a1a2e;
+      color: #fff;
+    }
+
+    .start-btn {
+      background: linear-gradient(90deg, #00d4ff, #0078ff);
+      color: #fff;
+      box-shadow: 0 0 20px rgba(0, 200, 255, 0.5);
+    }
+
+    .start-btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 0 40px rgba(0, 200, 255, 0.8);
+    }
+
+    .start-btn:disabled {
+      background: #444;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .camera-flip-btn {
+      background: linear-gradient(45deg, #ff006e, #8338ec);
+      color: white;
+      display: none;
+      box-shadow: 0 0 20px rgba(255, 0, 110, 0.4);
+    }
+
+    .camera-flip-btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 0 40px rgba(255, 0, 110, 0.6);
+    }
+
+    @media (max-width: 768px) and (hover: none) and (pointer: coarse) {
+      .camera-flip-btn {
+        display: block;
+      }
+    }
+
+    /* Video Container */
+    .video-container {
+      position: relative;
+      width: 100%;
+      max-width: 720px;
+      border-radius: 25px;
+      overflow: hidden;
+      box-shadow: 0 0 50px rgba(0, 255, 255, 0.3);
+      background: rgba(0, 0, 0, 0.8);
+      margin-bottom: 25px;
+      animation: fadeIn 1.5s ease-in;
+    }
+
+    video {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .info-panel {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 10px 15px;
+      border-radius: 12px;
+      font-size: 0.95em;
+      backdrop-filter: blur(10px);
+    }
+
+    .instrument-name {
+      color: #00ff99;
+      font-weight: bold;
+    }
+
+    /* Status Message */
+    .status {
+      margin-top: 15px;
+      padding: 12px;
+      background: rgba(255, 100, 100, 0.1);
+      border-radius: 10px;
+      border: 1px solid rgba(255, 100, 100, 0.3);
+      display: none;
+      max-width: 720px;
+      width: 100%;
+    }
+
+    .status.show {
+      display: block;
+    }
+
+    /* Instructions */
+    .instructions {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 25px;
+      max-width: 720px;
+      width: 100%;
+      backdrop-filter: blur(15px);
+      box-shadow: 0 0 30px rgba(0, 0, 0, 0.4);
+      animation: fadeIn 1.8s ease-in;
+    }
+
+    .instructions h3 {
+      color: #00f5ff;
+      margin-bottom: 12px;
+      font-size: 1.2em;
+    }
+
+    .instructions ul {
+      line-height: 1.8;
+      list-style: none;
+    }
+
+    .instructions li::before {
+      content: "🎵 ";
+      color: #00ff99;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      h1 {
+        font-size: 2em;
+      }
+
+      .logo {
+        width: 80px;
+        height: 80px;
+      }
+
+      .controls {
+        flex-direction: column;
+        width: 100%;
+      }
+
+      select, button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Background floating particles -->
+  <div class="particles">
+    <div class="particle" style="left: 10%; animation-delay: 0s;"></div>
+    <div class="particle" style="left: 30%; animation-delay: 2s;"></div>
+    <div class="particle" style="left: 50%; animation-delay: 4s;"></div>
+    <div class="particle" style="left: 70%; animation-delay: 6s;"></div>
+    <div class="particle" style="left: 90%; animation-delay: 8s;"></div>
+  </div>
+
+  <!-- Header -->
+  <div class="header">
+    <img src="download.jpeg" alt="Touch The Tune Logo" class="logo" />
+    <h1>TOUCH THE TUNE</h1>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <select id="instrumentSelect">
+      <option value="piano">🎹 Piano</option>
+      <option value="guitar">🎸 Guitar</option>
+      <option value="flute">🎺 Flute</option>
+      <option value="violin">🎻 Violin</option>
+      <option value="drum">🥁 Drum</option>
+    </select>
+    <button class="start-btn" id="startBtn">▶ Start Camera</button>
+    <button class="camera-flip-btn" id="flipCameraBtn">🔄 Flip Camera</button>
+  </div>
+
+  <!-- Video Section -->
+  <div class="video-container" id="videoContainer" style="display: none;">
+    <video id="video" autoplay playsinline></video>
+    <canvas id="canvas"></canvas>
+    <div class="info-panel">
+      <div class="instrument-name" id="instrumentName">🎹 Piano</div>
+    </div>
+  </div>
+
+  <!-- Status Message -->
+  <div class="status" id="status"></div>
+
+  <!-- Instructions -->
+  <div class="instructions">
+    <h3>🎧 How to Use</h3>
+    <ul>
+      <li>Select your instrument from the dropdown OR show 👍 thumbs up to cycle through instruments</li>
+      <li>Click "Start Camera" to begin</li>
+      <li>Show both hands to the camera</li>
+      <li>Touch your thumb to each finger to play notes</li>
+      <li>Left hand plays: Sa, Re, Ga, Ma</li>
+      <li>Right hand plays: Pa, Dha, Ni, Sa (high)</li>
+    </ul>
+  </div>
+
+  <script>
+    // Audio context and sound storage
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    let currentInstrument = 'piano';
+    let isRunning = false;
+    let camera = null;
+    let hands = null;
+    let facingMode = 'user';
+    
+    // Store loaded audio buffers
+    const audioBuffers = {
+      piano: {},
+      guitar: {},
+      flute: {},
+      violin: {},
+      drum: {}
+    };
+
+    const lastPlayTime = { Left: 0, Right: 0 };
+    const COOLDOWN = 0.2;
+    let lastGestureTime = 0;
+    const GESTURE_COOLDOWN = 1.5;
+    
+    const instruments = ['piano', 'guitar', 'flute', 'violin', 'drum'];
+    let currentInstrumentIndex = 0;
+
+    // Define audio file names for each instrument
+    const AUDIO_FILES = {
+      piano: {
+        sa: 'piano/sa.wav',
+        re: 'piano/re.wav',
+        ga: 'piano/ga.wav',
+        ma: 'piano/ma.wav',
+        pa: 'piano/pa.wav',
+        dha: 'piano/dha.wav',
+        ni: 'piano/ni.wav',
+        sa_high: 'piano/sa_high.wav'
+      },
+      drum: {
+        sa: 'drum/sa.wav',
+        re: 'drum/re.wav',
+        ga: 'drum/ga.wav',
+        ma: 'drum/ma.wav',
+        pa: 'drum/pa.wav',
+        dha: 'drum/dha.wav',
+        ni: 'drum/ni.wav',
+        sa_high: 'drum/sa_high.wav'
+      },
+      guitar: {
+        sa: 'guitar/sa.wav',
+        re: 'guitar/re.wav',
+        ga: 'guitar/ga.wav',
+        ma: 'guitar/ma.wav',
+        pa: 'guitar/pa.wav',
+        dha: 'guitar/dha.wav',
+        ni: 'guitar/ni.wav',
+        sa_high: 'guitar/sa_high.wav'
+      },
+      flute: {
+        sa: 'flute/sa.wav',
+        re: 'flute/re.wav',
+        ga: 'flute/ga.wav',
+        ma: 'flute/ma.wav',
+        pa: 'flute/pa.wav',
+        dha: 'flute/dha.wav',
+        ni: 'flute/ni.wav',
+        sa_high: 'flute/sa_high.wav'
+      },
+      violin: {
+        sa: 'violin/sa.wav',
+        re: 'violin/re.wav',
+        ga: 'violin/ga.wav',
+        ma: 'violin/ma.wav',
+        pa: 'violin/pa.wav',
+        dha: 'violin/dha.wav',
+        ni: 'violin/ni.wav',
+        sa_high: 'violin/sa_high.wav'
+      }
+    };
+
+    // Load audio file
+    async function loadAudio(url) {
+      try {
+        const response = await fetch(url);
+        const arrayBuffer = await response.arrayBuffer();
+        const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+        return audioBuffer;
+      } catch (error) {
+        console.error(`Error loading audio file ${url}:`, error);
+        return null;
+      }
+    }
+
+    // Preload all audio files for an instrument
+    async function preloadInstrument(instrument) {
+      const files = AUDIO_FILES[instrument];
+      const promises = [];
+      
+      for (const [note, filepath] of Object.entries(files)) {
+        promises.push(
+          loadAudio(filepath).then(buffer => {
+            if (buffer) {
+              audioBuffers[instrument][note] = buffer;
+            }
+          })
+        );
+      }
+      
+      await Promise.all(promises);
+    }
+
+    // Play audio buffer
+    function playAudioBuffer(buffer) {
+      if (!buffer) return;
+      
+      const source = audioContext.createBufferSource();
+      const gainNode = audioContext.createGain();
+      
+      source.buffer = buffer;
+      source.connect(gainNode);
+      gainNode.connect(audioContext.destination);
+      
+      gainNode.gain.setValueAtTime(0.8, audioContext.currentTime);
+      source.start(0);
+    }
+
+    function playNoteIfReady(noteName, handLabel) {
+      const now = Date.now() / 1000;
+      if (now - lastPlayTime[handLabel] >= COOLDOWN) {
+        const buffer = audioBuffers[currentInstrument][noteName];
+        if (buffer) {
+          playAudioBuffer(buffer);
+          lastPlayTime[handLabel] = now;
+        }
+      }
+    }
+
+    function distance(p1, p2) {
+      return Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2));
+    }
+
+    // Check if hand is showing thumbs up gesture
+    function isThumbsUp(landmarks) {
+      const thumbTip = landmarks[4];
+      const thumbIP = landmarks[3];
+      const indexMCP = landmarks[5];
+      const middleMCP = landmarks[9];
+      const ringMCP = landmarks[13];
+      const pinkyMCP = landmarks[17];
+      
+      const indexTip = landmarks[8];
+      const middleTip = landmarks[12];
+      const ringTip = landmarks[16];
+      const pinkyTip = landmarks[20];
+      
+      const thumbUp = thumbTip.y < thumbIP.y;
+      
+      const fingersClosed = 
+        indexTip.y > indexMCP.y &&
+        middleTip.y > middleMCP.y &&
+        ringTip.y > ringMCP.y &&
+        pinkyTip.y > pinkyMCP.y;
+      
+      return thumbUp && fingersClosed;
+    }
+
+    function changeInstrument() {
+      currentInstrumentIndex = (currentInstrumentIndex + 1) % instruments.length;
+      currentInstrument = instruments[currentInstrumentIndex];
+      
+      const instrumentNames = {
+        piano: '🎹 Piano',
+        guitar: '🎸 Guitar',
+        flute: '🎺 Flute',
+        violin: '🎻 Violin',
+        drum: '🥁 Drum'
+      };
+      
+      const nameDisplay = document.getElementById('instrumentName');
+      nameDisplay.textContent = instrumentNames[currentInstrument] || '🎵 ' + currentInstrument;
+      
+      document.getElementById('instrumentSelect').value = currentInstrument;
+      
+      if (!audioBuffers[currentInstrument]) {
+        audioBuffers[currentInstrument] = {};
+      }
+      if (Object.keys(audioBuffers[currentInstrument]).length === 0) {
+        console.log(`Loading ${currentInstrument} sounds...`);
+        preloadInstrument(currentInstrument);
+      }
+    }
+
+    function onResults(results) {
+      const video = document.getElementById('video');
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d');
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (results.multiHandLandmarks && results.multiHandedness) {
+        for (let i = 0; i < results.multiHandLandmarks.length; i++) {
+          const landmarks = results.multiHandLandmarks[i];
+          const handedness = results.multiHandedness[i];
+          const handLabel = handedness.label;
+
+          // Check for thumbs up gesture
+          if (isThumbsUp(landmarks)) {
+            const now = Date.now() / 1000;
+            if (now - lastGestureTime >= GESTURE_COOLDOWN) {
+              changeInstrument();
+              lastGestureTime = now;
+              
+              ctx.fillStyle = 'rgba(0, 255, 136, 0.3)';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+          }
+
+          // Draw hand connections
+          ctx.strokeStyle = handLabel === 'Right' ? '#00ff88' : '#ff0066';
+          ctx.lineWidth = 2;
+          
+          const connections = [
+            [0,1],[1,2],[2,3],[3,4],
+            [0,5],[5,6],[6,7],[7,8],
+            [0,9],[9,10],[10,11],[11,12],
+            [0,13],[13,14],[14,15],[15,16],
+            [0,17],[17,18],[18,19],[19,20],
+            [5,9],[9,13],[13,17]
+          ];
+
+          connections.forEach(([start, end]) => {
+            const startPoint = landmarks[start];
+            const endPoint = landmarks[end];
+            ctx.beginPath();
+            ctx.moveTo(startPoint.x * canvas.width, startPoint.y * canvas.height);
+            ctx.lineTo(endPoint.x * canvas.width, endPoint.y * canvas.height);
+            ctx.stroke();
+          });
+
+          // Get fingertips
+          const thumbTip = landmarks[4];
+          const indexTip = landmarks[8];
+          const middleTip = landmarks[12];
+          const ringTip = landmarks[16];
+          const pinkyTip = landmarks[20];
+
+          // Calculate distances
+          const dIndex = distance(thumbTip, indexTip);
+          const dMiddle = distance(thumbTip, middleTip);
+          const dRing = distance(thumbTip, ringTip);
+          const dPinky = distance(thumbTip, pinkyTip);
+
+          const threshold = 0.04;
+
+          // Map fingers to notes
+          if (handLabel === 'Left') {
+            if (dIndex < threshold) playNoteIfReady('sa', 'Left');
+            else if (dMiddle < threshold) playNoteIfReady('re', 'Left');
+            else if (dRing < threshold) playNoteIfReady('ga', 'Left');
+            else if (dPinky < threshold) playNoteIfReady('ma', 'Left');
+          } else {
+            if (dIndex < threshold) playNoteIfReady('pa', 'Right');
+            else if (dMiddle < threshold) playNoteIfReady('dha', 'Right');
+            else if (dRing < threshold) playNoteIfReady('ni', 'Right');
+            else if (dPinky < threshold) playNoteIfReady('sa_high', 'Right');
+          }
+
+          // Draw fingertips
+          const color = handLabel === 'Right' ? '#00ff88' : '#ff0066';
+          [thumbTip, indexTip, middleTip, ringTip, pinkyTip].forEach(tip => {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(tip.x * canvas.width, tip.y * canvas.height, 8, 0, 2 * Math.PI);
+            ctx.fill();
+          });
+
+          // Draw hand label
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 20px Arial';
+          ctx.fillText(handLabel, handLabel === 'Left' ? 15 : canvas.width - 80, 60);
+        }
+      }
+    }
+
+    // Instrument selector
+    document.getElementById('instrumentSelect').addEventListener('change', async (e) => {
+      currentInstrument = e.target.value;
+      currentInstrumentIndex = instruments.indexOf(currentInstrument);
+      const nameDisplay = document.getElementById('instrumentName');
+      
+      const instrumentNames = {
+        piano: '🎹 Piano',
+        guitar: '🎸 Guitar',
+        flute: '🎺 Flute',
+        violin: '🎻 Violin',
+        drum: '🥁 Drum'
+      };
+
+      nameDisplay.textContent = instrumentNames[currentInstrument] || '🎵 ' + currentInstrument;
+
+      if (!audioBuffers[currentInstrument]) {
+        audioBuffers[currentInstrument] = {};
+      }
+
+      if (Object.keys(audioBuffers[currentInstrument]).length === 0) {
+        console.log(`Loading ${currentInstrument} sounds...`);
+        await preloadInstrument(currentInstrument);
+      }
+    });
+
+    document.getElementById('startBtn').addEventListener('click', async () => {
+      const startBtn = document.getElementById('startBtn');
+      const status = document.getElementById('status');
+
+      if (!isRunning) {    
+        try {
+          startBtn.disabled = true;
+          startBtn.textContent = '⏳ Loading...';
+
+          if (!audioBuffers[currentInstrument]) {
+            audioBuffers[currentInstrument] = {};
+          }
+
+          if (Object.keys(audioBuffers[currentInstrument]).length === 0) {
+            await preloadInstrument(currentInstrument);
+          }
+
+          const video = document.getElementById('video');
+          const stream = await navigator.mediaDevices.getUserMedia({ 
+            video: { 
+              facingMode: facingMode,
+              width: { ideal: 640 },
+              height: { ideal: 480 }
+            } 
+          });
+          video.srcObject = stream;
+
+          hands = new Hands({
+            locateFile: (file) => {
+              return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+            }
+          });
+
+          hands.setOptions({
+            maxNumHands: 2,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.7,
+            minTrackingConfidence: 0.5
+          });
+
+          hands.onResults(onResults);
+
+          camera = new Camera(video, {
+            onFrame: async () => {
+              await hands.send({ image: video });
+            },
+            width: 640,
+            height: 480
+          });
+
+          await camera.start();
+
+          document.getElementById('videoContainer').style.display = 'block';
+          startBtn.textContent = '⏹ Stop Camera';
+          startBtn.disabled = false;
+          isRunning = true;
+          status.classList.remove('show');
+
+        } catch (error) {
+          status.textContent = '❌ Error: ' + error.message + '. Please allow camera access and ensure audio files are in the correct folders.';
+          status.classList.add('show');
+          startBtn.disabled = false;
+          startBtn.textContent = '▶ Start Camera';
+        }
+      } else {
+        if (camera) camera.stop();
+        const video = document.getElementById('video');
+        if (video.srcObject) {
+          video.srcObject.getTracks().forEach(track => track.stop());
+        }
+        document.getElementById('videoContainer').style.display = 'none';
+        startBtn.textContent = '▶ Start Camera';
+        isRunning = false;
+      }
+    });
+
+    // Camera flip button
+    document.getElementById('flipCameraBtn').addEventListener('click', async () => {
+      if (!isRunning) return;
+
+      facingMode = facingMode === 'user' ? 'environment' : 'user';
+
+      if (camera) camera.stop();
+      const video = document.getElementById('video');
+      if (video.srcObject) {
+        video.srcObject.getTracks().forEach(track => track.stop());
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ 
+          video: { 
+            facingMode: facingMode,
+            width: { ideal: 640 },
+            height: { ideal: 480 }
+          } 
+        });
+        video.srcObject = stream;
+
+        camera = new Camera(video, {
+          onFrame: async () => {
+            await hands.send({ image: video });
+          },
+          width: 640,
+          height: 480
+        });
+
+        await camera.start();
+      } catch (error) {
+        console.error('Error switching camera:', error);
+        facingMode = facingMode === 'user' ? 'environment' : 'user';
+      }
+    });
+  </script>
+</body>
+</html>
